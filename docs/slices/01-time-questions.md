@@ -209,7 +209,7 @@ Each step ends with tests passing, and something you can see.
    **Closed on 2026-11-25.** You chose `gpt-oss:20b`, run locally (6D, see D9). In Telegram it answered "You need to be at the airport by 14:05 Rome time on Thu 26 Nov (tomorrow)." The Telegram adapter now removes Markdown bold (`**`), which gpt-oss writes even when told not to. Of the checks above: tool schemas wait for the first hosted model (7B); values in the wrong place are covered for leave-by (example 4), with no general check; the fallback's look in Telegram moves to 7A.
 
 7. **Deploy:** done when the bot runs while your laptop is off. _Draft of 2026-11-25, for your review._
-   - **7A. Postgres in Docker for local dev (D14).**
+   - ✅ **7A. Postgres in Docker for local dev (D14).** Done on 2026-11-25: `pnpm test:pg` and CI (the storage tests on a Postgres 18.7 service container) pass, and the bot answered from the Docker database while DBeaver read it.
      - A `docker-compose.yml` with one Postgres 18 service, the version PGlite 0.5.16 runs. It listens on `127.0.0.1:5432` only and keeps its data in a Docker volume. `docker compose up -d` starts it.
      - `DATABASE_URL` in `.env`, with its name in `.env.example`. `pnpm bot` and `pnpm seed` connect with the `pg` driver and apply migrations on start, as now.
      - The storage code moves from PGlite's API to a small interface of the three calls it uses: `query`, `exec` and `transaction`. One implementation wraps `pg`; the other wraps PGlite, which tests keep using in memory.
@@ -217,7 +217,7 @@ Each step ends with tests passing, and something you can see.
      - Tests for the `pg` side: the storage tests also run against the Docker Postgres when `TEST_DATABASE_URL` is set, and always in CI, which starts a Postgres service for the job. That's where driver differences show up, such as how each returns `bigint` and timestamps.
      - Your dev data doesn't move: run `pnpm seed` again, and the chat history starts empty.
      - ADR 0003 gets an update, and so do the README, ARCHITECTURE.md and the glossary.
-     - Also check how the output check's fallback reply looks in Telegram (from step 6).
+     - The fallback reply in Telegram (from step 6): the bot sends plain text, so its code block shows as typed: three backticks around raw JSON, including `now` in UTC. It's correct but unfriendly, and rare (0–4 of 55 eval runs). Left as is for now.
    - **7B. Host and model (D8, D15).** A fresh price check for the host: EU, under $20/month, an always-on process, and a managed Postgres with backups. The model must answer while your laptop is off, so it can't be Ollama on your Mac. Whichever provider serves it gets scored with `pnpm eval` first.
    - **7C. The daily token cap** and its usage counter, as in "Safety and cost".
    - **7D. Deploy:** the bot runs on the host, migrations apply on start, and backups are set up.
