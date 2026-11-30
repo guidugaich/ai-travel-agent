@@ -3,6 +3,7 @@ import { loadConfig } from "./config.ts";
 import { openDatabase } from "./db/database.ts";
 import { postgresConversations } from "./db/postgres-conversations.ts";
 import { postgresRepository, telegramUserId } from "./db/postgres-repository.ts";
+import { postgresUsage } from "./db/postgres-usage.ts";
 import { openAiCompatible } from "@ai-travel-agent/openai-compatible";
 import { standInLlm } from "./stand-in-llm.ts";
 import { systemClock } from "./system-clock.ts";
@@ -23,7 +24,7 @@ async function main(): Promise<number> {
     console.error(config.error);
     return 1;
   }
-  const { token, allowedTelegramIds, databaseUrl, llm } = config.value;
+  const { token, allowedTelegramIds, databaseUrl, dailyTokenCap, llm } = config.value;
   const model = llm === null ? "the stand-in model" : `${llm.model} at ${llm.baseUrl}`;
 
   const { db, close, migrated } = await openDatabase(databaseUrl);
@@ -32,6 +33,8 @@ async function main(): Promise<number> {
     clock: systemClock,
     repo: postgresRepository(db),
     conversations: postgresConversations(db),
+    usage: postgresUsage(db),
+    dailyTokenCap,
     llm: llm === null ? standInLlm : openAiCompatible(llm),
     allowedTelegramIds,
     userIdFor: (telegramId) => telegramUserId(db, telegramId),

@@ -5,6 +5,8 @@ export interface Config {
   readonly token: string;
   readonly allowedTelegramIds: ReadonlySet<number>;
   readonly databaseUrl: string;
+  /** Tokens per user per UTC day; see the agent's AgentDeps. */
+  readonly dailyTokenCap: number;
   /** Null means the stand-in model. */
   readonly llm: {
     readonly baseUrl: string;
@@ -29,6 +31,7 @@ const settings = z.object({
     )
     .pipe(z.array(z.int().positive())),
   DATABASE_URL: z.url(),
+  DAILY_TOKEN_CAP: z.coerce.number().int().positive().default(200_000),
   LLM_BASE_URL: z.url().optional(),
   LLM_MODEL: z.string().optional(),
   LLM_API_KEY: z.string().optional(),
@@ -53,6 +56,7 @@ export function loadConfig(
       token: parsed.data.TELEGRAM_BOT_TOKEN,
       allowedTelegramIds: new Set(parsed.data.ALLOWED_TELEGRAM_IDS),
       databaseUrl: parsed.data.DATABASE_URL,
+      dailyTokenCap: parsed.data.DAILY_TOKEN_CAP,
       llm:
         baseUrl === undefined || model === undefined
           ? null

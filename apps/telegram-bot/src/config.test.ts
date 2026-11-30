@@ -22,6 +22,7 @@ describe("loadConfig", () => {
         token: "123:fake-token",
         allowedTelegramIds: new Set([4242, 9999]),
         databaseUrl: "postgresql://postgres@localhost:5432/dev",
+        dailyTokenCap: 200_000,
         llm: null,
       },
     });
@@ -42,6 +43,15 @@ describe("loadConfig", () => {
   test("a missing database URL is refused", () => {
     const result = loadConfig({ TELEGRAM_BOT_TOKEN: "123:fake-token" });
     expect(result.ok ? "" : result.error).toContain("DATABASE_URL");
+  });
+
+  test("a daily token cap is a positive whole number", () => {
+    expect(loadConfig({ ...telegram, DAILY_TOKEN_CAP: "50000" })).toMatchObject({
+      ok: true,
+      value: { dailyTokenCap: 50_000 },
+    });
+    const result = loadConfig({ ...telegram, DAILY_TOKEN_CAP: "lots" });
+    expect(result.ok ? "" : result.error).toContain("DAILY_TOKEN_CAP");
   });
 
   test("an id that isn't a number is refused", () => {

@@ -27,6 +27,7 @@ describe("migrate", () => {
       "001-initial.sql",
       "002-messages.sql",
       "003-no-travel-times.sql",
+      "004-usage.sql",
     ]);
   });
 

@@ -9,6 +9,7 @@ import { describe, expect, test } from "vitest";
 import { handleMessage, type AgentDeps } from "./agent.ts";
 import { MAX_MODEL_CALLS } from "./loop.ts";
 import { memoryConversations } from "./testing/memory-conversations.ts";
+import { memoryUsage } from "./testing/memory-usage.ts";
 import { scriptedLlm, type ScriptStep } from "./testing/scripted-llm.ts";
 
 const tokyoToHonolulu: NewTrip = {
@@ -28,7 +29,12 @@ const tokyoToHonolulu: NewTrip = {
 /** The spec's default setup (you shared Lisbon yesterday, a flight tomorrow), a fake model and history. */
 async function setup(
   script: readonly ScriptStep[],
-  options: { now?: string; locations?: readonly Location[]; trips?: readonly NewTrip[] } = {},
+  options: {
+    now?: string;
+    locations?: readonly Location[];
+    trips?: readonly NewTrip[];
+    dailyTokenCap?: number;
+  } = {},
 ) {
   const { deps } = await setupDeps({
     locations: [sharedLisbon],
@@ -37,8 +43,10 @@ async function setup(
   });
   const llm = scriptedLlm(script);
   const conversations = memoryConversations();
-  const agent: AgentDeps = { ...deps, llm, conversations };
-  return { llm, conversations, ask: (text: string) => handleMessage(user, text, agent) };
+  const usage = memoryUsage();
+  const dailyTokenCap = options.dailyTokenCap ?? 200_000;
+  const agent: AgentDeps = { ...deps, llm, conversations, usage, dailyTokenCap };
+  return { llm, conversations, usage, ask: (text: string) => handleMessage(user, text, agent) };
 }
 
 const call = (name: string, args: unknown = {}) => ({ toolCalls: [{ name, arguments: args }] });
@@ -224,5 +232,29 @@ describe("handleMessage", () => {
       outcome: "gave_up",
       usage: { inputTokens: 100 * MAX_MODEL_CALLS, outputTokens: 10 * MAX_MODEL_CALLS },
     });
+  });
+});
+
+describe("the daily token cap", () => {
+  test("12: over today's cap, the bot refuses without the model and says when it resets", async () => {
+    const { ask, llm, usage, conversations } = await setup([]);
+    await usage.add(user, "2026-10-13", 200_000);
+
+    expect(await ask("What time is it?")).toEqual({
+      text: "You've reached today's limit. It resets at 01:00 Lisbon time, in 14 h 48 min.",
+      outcome: "capped",
+      usage: { inputTokens: 0, outputTokens: 0 },
+    });
+    expect(llm.requests).toHaveLength(0);
+    expect(await conversations.recent(user)).toEqual([]);
+  });
+
+  test("the message that crosses the cap is answered in full, and its tokens are counted", async () => {
+    const { ask, usage } = await setup([{ text: "Hello." }]);
+    await usage.add(user, "2026-10-13", 199_990);
+
+    expect(await ask("Hi")).toMatchObject({ outcome: "answered" });
+    expect(await usage.tokensOn(user, "2026-10-13")).toBe(200_100);
+    expect(await ask("Hi again")).toMatchObject({ outcome: "capped" });
   });
 });

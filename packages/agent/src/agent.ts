@@ -1,26 +1,39 @@
-import { currentContext, type Context, type Deps, type UserId } from "@ai-travel-agent/core";
+import {
+  currentContext,
+  dailyReset,
+  type Context,
+  type DailyReset,
+  type Deps,
+  type UserId,
+} from "@ai-travel-agent/core";
 import type { ConversationStore } from "./conversation.ts";
-import { addUsage, type LlmClient, type Message, type Usage } from "./llm.ts";
+import { addUsage, NO_USAGE, type LlmClient, type Message, type Usage } from "./llm.ts";
 import { MAX_MODEL_CALLS, runLoop, type Tool } from "./loop.ts";
 import { unsupportedValues } from "./output-check.ts";
 import { buildPreamble } from "./preamble.ts";
 import { createTools } from "./tools.ts";
+import type { UsageStore } from "./usage.ts";
 
 export interface AgentDeps extends Deps {
   readonly llm: LlmClient;
   readonly conversations: ConversationStore;
+  readonly usage: UsageStore;
+  /** Tokens per user per UTC day. The message that crosses it is answered; later ones are refused. */
+  readonly dailyTokenCap: number;
 }
 
 export interface AgentReply {
   readonly text: string;
-  /** How the reply was reached, for logs: first try, after the output check's retry, or neither. */
-  readonly outcome: "answered" | "corrected" | "fallback" | "gave_up";
+  /** How the reply was reached, for logs: first try, after the output check's retry, neither, or refused by the cap. */
+  readonly outcome: "answered" | "corrected" | "fallback" | "gave_up" | "capped";
   readonly usage: Usage;
 }
 
 const REPLIES = {
   gaveUp: "Sorry, I couldn't work that out. Could you ask in another way?",
   fallback: "I couldn't phrase that reliably, so here is what I computed:",
+  capped: (reset: DailyReset) =>
+    `You've reached today's limit. It resets at ${reset.resetsAt}, in ${reset.resetsIn}.`,
 };
 
 /** One message in, one reply out: the preamble, history, the agent loop and the output check. */
@@ -29,6 +42,11 @@ export async function handleMessage(
   text: string,
   deps: AgentDeps,
 ): Promise<AgentReply> {
+  const reset = await dailyReset(userId, deps);
+  if ((await deps.usage.tokensOn(userId, reset.day)) >= deps.dailyTokenCap) {
+    return { text: REPLIES.capped(reset), outcome: "capped", usage: NO_USAGE };
+  }
+
   const [context, history] = await Promise.all([
     currentContext(userId, deps),
     deps.conversations.recent(userId),
@@ -45,6 +63,7 @@ export async function handleMessage(
     { role: "user", content: text },
     { role: "assistant", content: reply.text },
   ]);
+  await deps.usage.add(userId, reset.day, reply.usage.inputTokens + reply.usage.outputTokens);
   return reply;
 }
 

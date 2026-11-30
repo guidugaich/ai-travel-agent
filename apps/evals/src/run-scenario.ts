@@ -9,7 +9,7 @@ import {
   type Message,
   type Usage,
 } from "@ai-travel-agent/agent";
-import { memoryConversations } from "@ai-travel-agent/agent/testing";
+import { memoryConversations, memoryUsage } from "@ai-travel-agent/agent/testing";
 import type { User } from "@ai-travel-agent/core";
 import { setupDeps, sharedLisbon, testUser, usEastCoast } from "@ai-travel-agent/core/testing";
 import { checkRun } from "./check.ts";
@@ -53,6 +53,8 @@ export async function runScenario(scenario: Scenario, llm: LlmClient): Promise<R
       ...deps,
       llm: recorder.client,
       conversations,
+      usage: memoryUsage(),
+      dailyTokenCap: Number.POSITIVE_INFINITY,
     });
     const run = {
       reply: answer.text,

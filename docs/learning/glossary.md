@@ -61,6 +61,8 @@ In Temporal, `PlainDateTime` is a wall time, `ZonedDateTime` is a wall time with
 
 **Output check.** A guard on the model's reply, run by code before it's sent. It finds every time, date, duration and relative day in the reply and requires each to appear in the preamble or in this turn's tool results. It's the same idea as validating an API response before trusting it: the model is fluent, not reliable, so anything it states as fact gets checked against what our code computed.
 
+**Token.** The unit a model reads and writes, roughly three quarters of an English word. Hosted models charge per million tokens, with input and output priced separately. Every model call resends the instructions, the tools and the conversation so far, so input tokens dominate the bill. The bot caps tokens per user per UTC day (`DAILY_TOKEN_CAP`).
+
 **Context window.** The maximum amount of text (measured in tokens) one request can carry. Long conversations need to be trimmed or summarized to fit.
 
 **Tool calling / function calling.** We describe our functions to the model (name, description, JSON schema for the arguments).

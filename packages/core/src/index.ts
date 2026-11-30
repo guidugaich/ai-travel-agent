@@ -1,3 +1,5 @@
+export { dailyReset } from "./daily-reset.ts";
+export type { DailyReset } from "./daily-reset.ts";
 export type {
   EventKind,
   Location,

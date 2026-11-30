@@ -83,6 +83,20 @@ docker compose up -d   # starts the local Postgres, for `pnpm seed` and `pnpm bo
 | `pnpm bot`                                             | Run the Telegram bot; settings come from `.env` (see `.env.example`)                                             |
 | `pnpm eval [name]`                                     | Score the models in `apps/evals/candidates.json` on the slice examples (calls real models, so it can cost money) |
 
+## Settings
+
+The bot, `pnpm seed` and `pnpm eval` read `.env`, which git ignores. Copy `.env.example` to start.
+
+| Variable                    | What it's for                                                                                                                                                        |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TELEGRAM_BOT_TOKEN`        | The bot's token from BotFather. Anyone who has it controls the bot                                                                                                   |
+| `ALLOWED_TELEGRAM_IDS`      | Telegram ids that get answers, comma-separated. Leave it empty at first: the bot tells you your id                                                                   |
+| `DATABASE_URL`              | The local Postgres from `docker-compose.yml`: `postgresql://postgres@localhost:5432/dev`                                                                             |
+| `LLM_BASE_URL`, `LLM_MODEL` | The model, through any chat-completions API: Ollama at `http://localhost:11434/v1`, or Scaleway at `https://api.scaleway.ai/v1`. Both empty means the stand-in model |
+| `LLM_API_KEY`               | The model provider's key, for hosted models only                                                                                                                     |
+| `DAILY_TOKEN_CAP`           | Tokens per user per UTC day before the bot refuses, 200,000 if empty                                                                                                 |
+| `SCW_SECRET_KEY`            | Evals only: the Scaleway key that `apps/evals/candidates.json` names                                                                                                 |
+
 ## Tooling and guardrails
 
 | Tool                       | Guards against                                                                                                                                          |

@@ -133,7 +133,7 @@ Everything below is stored in Postgres as ordinary tables, one row per trip, eve
 - **Trip:** id, user, title, start date, optional end date, members (just the owner for now).
 - **Event:** id, trip, kind (`flight`, `train`, `bus`, `ferry`, `stay`, `activity`, `call`), title, start and end as wall time plus zone. Flights also have from/to airport codes and `international`.
 - **Conversation:** the last 20 messages per user, yours and the bot's. Tool calls and their results aren't kept: they hold values like "in 2 h" that go stale, so the model calls tools again each turn. Older messages are deleted. Anything worth keeping is saved through a core service, never left only in the chat.
-- **Usage:** tokens used per user per day, for the cap (step 7).
+- **Usage:** tokens used per user on the current UTC day, for the cap (step 7C). Earlier days are deleted; the logs keep the token history.
 
 **Seed file.** Until slice 2 lets you create trips by chat, this is how a trip gets into the database. You run `pnpm seed`, which:
 
@@ -267,5 +267,11 @@ Each step ends with tests passing, and something you can see.
 
      Results (2026-11-30, 55 conversations each, Scaleway's own catalogue prices): Mistral Medium 3.5 55/55 (all first try, 0.9 s, €3.31 per 1,000 messages); **DeepSeek V4.1 Flash 55/55** (53 first try, 1.6 s, €2.07); Qwen 3.6 35B 52/55 (€1.48); local `gpt-oss-20b` 50/55 (6.2 s); Gemma 4 26B 46/55 (€0.70); Mistral Small 3.2 36/55 (€0.33). The whole run used about 700,000 tokens (€0.43), inside the free first million. You chose DeepSeek over Mistral Medium: equally accurate and about a third cheaper. Example 7's check on the word "where" is stricter than the spec: Qwen failed it by asking for your city instead.
 
-   - **7C. The daily token cap** and its usage counter, as in "Safety and cost".
+   - **7C. The daily token cap** and its usage counter, as in "Safety and cost". Built on 2026-11-30, test-first, as drafted; you approved the recommendations.
+     - **What counts:** every token of every model call for your message, in and out, as the logs already add them up.
+     - **Which day:** the UTC calendar day, so the cap resets at 00:00 UTC. The refusal states that moment in your local time. Your local midnight would read more naturally, but your timezone changes when you travel: a flight east or west could give you a second allowance, or cut one short.
+     - **When:** before the model is called. The message that crosses the cap still gets its full answer; the next one is refused, without calling the model. For example: "You've reached today's limit. It resets at 01:00 Lisbon time, in 14 h 48 min." Times are computed by code, as everywhere else. The refusal isn't added to the conversation history, and the log line's outcome is `capped`.
+     - **Where it lives:** the agent package, which already counts the tokens. A `UsageStore` port next to the conversation store, a Postgres adapter in the bot, and migration `004-usage.sql`: one row per user and day, deleted with the user. Only today's row is kept, because the logs already hold the token history.
+     - **Setting:** `DAILY_TOKEN_CAP`, 200,000 by default. With DeepSeek, that's about 65 messages, or €0.13, per user per day.
+     - **Example 12, for the tests:** now `2026-10-13T09:12:00Z`, you shared Lisbon, and you've used 200,000 tokens today. Any message gets "01:00 Lisbon time" and "14 h 48 min", and the model isn't called. With no known location, it says "00:00 UTC".
    - **7D. Deploy on your server:** a `Dockerfile` for the bot, a production Compose file, the server set up as in 7B, encrypted off-server backups with one test restore, and a short runbook in `docs/` with each procedure. Migrations apply on start, as now.

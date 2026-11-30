@@ -1,4 +1,9 @@
-import { memoryConversations, scriptedLlm, type ScriptStep } from "@ai-travel-agent/agent/testing";
+import {
+  memoryConversations,
+  memoryUsage,
+  scriptedLlm,
+  type ScriptStep,
+} from "@ai-travel-agent/agent/testing";
 import type { Location } from "@ai-travel-agent/core";
 import {
   setupDeps,
@@ -40,6 +45,8 @@ async function setup(script: readonly ScriptStep[] = [], locations: readonly Loc
       ...deps,
       llm,
       conversations: memoryConversations(),
+      usage: memoryUsage(),
+      dailyTokenCap: 200_000,
       allowedTelegramIds: new Set([you]),
       userIdFor: () => Promise.resolve(user),
       log: (entry) => logs.push(entry),
