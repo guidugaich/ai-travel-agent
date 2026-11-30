@@ -17,7 +17,7 @@ The same principle covers other facts that change, such as prices, availability 
 
 ## Current state
 
-The core is built (time rules, where you are, your trip's events and when to be at the airport), and so is storage (Postgres, in Docker for local development, plus `pnpm seed` to load a trip). So is the agent loop (tools, preamble, output check, conversation history), tested with a scripted fake model. The Telegram bot runs locally (`pnpm bot`) with a real model, `gpt-oss:20b` through Ollama, chosen by the evals (`pnpm eval`). Next: deploying it.
+The core is built (time rules, where you are, your trip's events and when to be at the airport), and so is storage (Postgres, in Docker for local development, plus `pnpm seed` to load a trip). So is the agent loop (tools, preamble, output check, conversation history), tested with a scripted fake model. The Telegram bot runs locally (`pnpm bot`) with a real model: `gpt-oss:20b` through Ollama, or DeepSeek V4.1 Flash on Scaleway (Paris), which the evals (`pnpm eval`) chose for the deployed bot. Next: deploying it.
 
 The app is built in **slices**: small, complete versions you can actually use, each adding one capability. See the [roadmap](docs/roadmap.md).
 

@@ -1,6 +1,6 @@
 # 0003. Use Postgres, with PGlite for tests
 
-- Status: Accepted, amended on 2026-11-25 (local development)
+- Status: Accepted, amended on 2026-11-25 (local development, production)
 - Date: 2026-10-11
 
 ## Context
@@ -23,14 +23,14 @@ Checked on 2026-10-11:
 
 Option 3.
 
-- **Production:** a managed Postgres in the EU, with the provider chosen at deployment (slice 1, step 7).
+- **Production:** Postgres on our own server in the EU, since 2026-11-25 (see the amendment). It was planned as a managed Postgres.
 - **Tests:** PGlite in memory, or a real Postgres when `TEST_DATABASE_URL` is set, as it is in CI.
 - **Local development:** Postgres 18 in Docker (`docker-compose.yml`), since 2026-11-25. It was PGlite until then.
 - **Repository adapters:** written against a minimal "run this SQL with these parameters" interface, with one implementation for PGlite and one for the `pg` driver.
 
 ## Consequences
 
-- No migration is needed when more clients or processes arrive. Backups are the managed provider's job.
+- No migration is needed when more clients or processes arrive. Backups were to be the managed provider's job; on our own server they're ours (see the amendment).
 - If PGlite turns out to behave differently from production Postgres for something we use, tests switch to option 2 (Postgres in Docker), which is already possible on the development machine and in CI.
 - When the provider is chosen, check its free-tier limits. Some providers pause inactive databases, which a personal bot would hit.
 - When the Postgres libraries are added, they go on the list of libraries the core may not import (`.dependency-cruiser.cjs`).
@@ -38,3 +38,5 @@ Option 3.
 ## Amendment, 2026-11-25
 
 Local development moved from PGlite to Postgres in Docker (slice 1, D14). PGlite allows one connection, so the bot and `pnpm seed` needed a lock, and nothing else, such as psql, could look while the bot ran. Dev also never used the production driver, so driver differences would first show up in production. Tests keep PGlite, so `pnpm test` and the git hooks still need no Docker. CI runs the storage tests on a real Postgres instead.
+
+Production also moved from a managed Postgres to Postgres on our own server (slice 1, D8), because running a server is part of what this project is for. So backups are our job: nightly, encrypted, off the server, expiring, with a tested restore. Moving to a managed Postgres later is a dump and restore and a new `DATABASE_URL`.
