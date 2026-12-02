@@ -39,4 +39,4 @@ Option 3.
 
 Local development moved from PGlite to Postgres in Docker (slice 1, D14). PGlite allows one connection, so the bot and `pnpm seed` needed a lock, and nothing else, such as psql, could look while the bot ran. Dev also never used the production driver, so driver differences would first show up in production. Tests keep PGlite, so `pnpm test` and the git hooks still need no Docker. CI runs the storage tests on a real Postgres instead.
 
-Production also moved from a managed Postgres to Postgres on our own server (slice 1, D8), because running a server is part of what this project is for. So backups are our job: nightly, encrypted, off the server, expiring, with a tested restore. Moving to a managed Postgres later is a dump and restore and a new `DATABASE_URL`.
+Production also moved from a managed Postgres to Postgres on our own server (slice 1, D8), because running a server is part of what this project is for. So backups are our job: nightly, encrypted, off the server, expiring, with a tested restore. Moving to a managed Postgres later is a dump and restore and new `POSTGRES_*` settings.

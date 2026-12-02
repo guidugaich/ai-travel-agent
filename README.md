@@ -68,34 +68,38 @@ docker compose up -d   # starts the local Postgres, for `pnpm seed` and `pnpm bo
 
 ## Commands
 
-| Command                                                | What it does                                                                                                     |
-| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| `pnpm check`                                           | Everything below, in the same order as CI                                                                        |
-| `pnpm format` / `pnpm format:check`                    | Format with Prettier / verify formatting                                                                         |
-| `pnpm lint`                                            | ESLint with type-aware rules                                                                                     |
-| `pnpm typecheck`                                       | TypeScript in every workspace                                                                                    |
-| `pnpm deps:check`                                      | Enforce package boundaries with dependency-cruiser                                                               |
-| `pnpm deps:graph`                                      | Print the package dependency graph as Mermaid                                                                    |
-| `pnpm test` / `pnpm test:watch` / `pnpm test:coverage` | Vitest                                                                                                           |
-| `pnpm test:pg`                                         | The tests, with the storage tests on the local Postgres instead of PGlite, as in CI                              |
-| `pnpm secrets:check`                                   | Scan the repo for committed secrets                                                                              |
-| `pnpm seed`                                            | Load `seed.json` into the local Postgres                                                                         |
-| `pnpm bot`                                             | Run the Telegram bot; settings come from `.env` (see `.env.example`)                                             |
-| `pnpm eval [name]`                                     | Score the models in `apps/evals/candidates.json` on the slice examples (calls real models, so it can cost money) |
+| Command                                                                 | What it does                                                                                                     |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `pnpm check`                                                            | Everything below, in the same order as CI                                                                        |
+| `pnpm format` / `pnpm format:check`                                     | Format with Prettier / verify formatting                                                                         |
+| `pnpm lint`                                                             | ESLint with type-aware rules                                                                                     |
+| `pnpm typecheck`                                                        | TypeScript in every workspace                                                                                    |
+| `pnpm deps:check`                                                       | Enforce package boundaries with dependency-cruiser                                                               |
+| `pnpm deps:graph`                                                       | Print the package dependency graph as Mermaid                                                                    |
+| `pnpm test` / `pnpm test:watch` / `pnpm test:coverage`                  | Vitest                                                                                                           |
+| `pnpm test:pg`                                                          | The tests, with the storage tests on the local Postgres instead of PGlite, as in CI                              |
+| `pnpm secrets:check`                                                    | Scan the repo for committed secrets                                                                              |
+| `pnpm seed`                                                             | Load `seed.json` into the local Postgres                                                                         |
+| `pnpm bot`                                                              | Run the Telegram bot; settings come from `.env` (see `.env.example`)                                             |
+| `docker compose --env-file .env.prod -f compose.prod.yml up -d --build` | Run the bot and its own Postgres in containers, as on the server                                                 |
+| `pnpm eval [name]`                                                      | Score the models in `apps/evals/candidates.json` on the slice examples (calls real models, so it can cost money) |
 
 ## Settings
 
-The bot, `pnpm seed` and `pnpm eval` read `.env`, which git ignores. Copy `.env.example` to start.
+Two files with the same variables, both ignored by git: `.env` for your Mac (the bot, `pnpm seed`, `pnpm eval` and `docker compose` read it) and `.env.prod` for the server (`docker compose --env-file .env.prod -f compose.prod.yml` reads it). Copy `.env.example` to start either.
 
-| Variable                    | What it's for                                                                                                                                                        |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TELEGRAM_BOT_TOKEN`        | The bot's token from BotFather. Anyone who has it controls the bot                                                                                                   |
-| `ALLOWED_TELEGRAM_IDS`      | Telegram ids that get answers, comma-separated. Leave it empty at first: the bot tells you your id                                                                   |
-| `DATABASE_URL`              | The local Postgres from `docker-compose.yml`: `postgresql://postgres@localhost:5432/dev`                                                                             |
-| `LLM_BASE_URL`, `LLM_MODEL` | The model, through any chat-completions API: Ollama at `http://localhost:11434/v1`, or Scaleway at `https://api.scaleway.ai/v1`. Both empty means the stand-in model |
-| `LLM_API_KEY`               | The model provider's key, for hosted models only                                                                                                                     |
-| `DAILY_TOKEN_CAP`           | Tokens per user per UTC day before the bot refuses, 200,000 if empty                                                                                                 |
-| `SCW_SECRET_KEY`            | Evals only: the Scaleway key that `apps/evals/candidates.json` names                                                                                                 |
+| Variable                       | `.env` (your Mac)                                | `.env.prod` (the server)                                 | What it's for                                                                                      |
+| ------------------------------ | ------------------------------------------------ | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `TELEGRAM_BOT_TOKEN`           | The dev bot's token                              | The prod bot's token                                     | From BotFather. Anyone who has it controls the bot                                                 |
+| `ALLOWED_TELEGRAM_IDS`         | Your id                                          | Your id                                                  | Telegram ids that get answers, comma-separated. Leave it empty at first: the bot tells you your id |
+| `POSTGRES_HOST`                | `localhost`                                      | `postgres`                                               | Where the bot finds the database. On the server, `postgres` is the Compose service's name          |
+| `POSTGRES_PORT`                | `5432`                                           | `5432`                                                   | The database's port as the bot sees it; empty means 5432                                           |
+| `POSTGRES_DB`, `POSTGRES_USER` | `dev`, `postgres`                                | `app`, `postgres`                                        | The database and user: Postgres creates them on first start, and the bot logs in with them         |
+| `POSTGRES_PASSWORD`            | `dev` (your Mac's Postgres doesn't check it)     | `openssl rand -hex 24`                                   | Set by Postgres on first start, sent by the bot                                                    |
+| `LLM_BASE_URL`, `LLM_MODEL`    | Ollama (`http://localhost:11434/v1`) or Scaleway | `https://api.scaleway.ai/v1`, `deepseek-v4.1-flash-1017` | The model, through any chat-completions API. Both empty means the stand-in model                   |
+| `LLM_API_KEY`                  | For a hosted model                               | The server's own Scaleway key                            | The model provider's key                                                                           |
+| `DAILY_TOKEN_CAP`              | Empty                                            | Empty                                                    | Tokens per user per UTC day before the bot refuses, 200,000 if empty                               |
+| `SCW_SECRET_KEY`               | For evals                                        | Empty                                                    | The Scaleway key that `apps/evals/candidates.json` names                                           |
 
 ## Tooling and guardrails
 

@@ -8,6 +8,7 @@ import {
 } from "@ai-travel-agent/core";
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
+import { loadDatabaseConfig } from "./config.ts";
 import { openDatabase } from "./db/database.ts";
 import { postgresRepository, telegramUserId } from "./db/postgres-repository.ts";
 
@@ -80,9 +81,9 @@ function describeTimeError(error: TimeError): string {
 }
 
 async function main(path: string): Promise<number> {
-  const url = process.env.DATABASE_URL;
-  if (url === undefined || url === "") {
-    console.error("DATABASE_URL isn't set. Copy it from .env.example into .env.");
+  const database = loadDatabaseConfig(process.env);
+  if (!database.ok) {
+    console.error(database.error);
     return 1;
   }
   let file: unknown;
@@ -95,7 +96,7 @@ async function main(path: string): Promise<number> {
     return 1;
   }
 
-  const { db, close, migrated } = await openDatabase(url);
+  const { db, close, migrated } = await openDatabase(database.value);
   console.log(
     migrated.length > 0
       ? `Applied migrations: ${migrated.join(", ")}`

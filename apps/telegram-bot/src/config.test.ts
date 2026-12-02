@@ -1,7 +1,20 @@
 import { describe, expect, test } from "vitest";
-import { loadConfig } from "./config.ts";
+import { loadConfig, loadDatabaseConfig } from "./config.ts";
 
-const database = { DATABASE_URL: "postgresql://postgres@localhost:5432/dev" };
+const database = {
+  POSTGRES_HOST: "localhost",
+  POSTGRES_PORT: "5432",
+  POSTGRES_DB: "dev",
+  POSTGRES_USER: "postgres",
+  POSTGRES_PASSWORD: "dev",
+};
+const settings = {
+  host: "localhost",
+  port: 5432,
+  database: "dev",
+  user: "postgres",
+  password: "dev",
+};
 const telegram = {
   TELEGRAM_BOT_TOKEN: "123:fake-token",
   ALLOWED_TELEGRAM_IDS: "4242",
@@ -9,7 +22,7 @@ const telegram = {
 };
 
 describe("loadConfig", () => {
-  test("reads the token, the allowed Telegram ids and the database URL", () => {
+  test("reads the token, the allowed Telegram ids and the database settings", () => {
     expect(
       loadConfig({
         TELEGRAM_BOT_TOKEN: "123:fake-token",
@@ -21,7 +34,7 @@ describe("loadConfig", () => {
       value: {
         token: "123:fake-token",
         allowedTelegramIds: new Set([4242, 9999]),
-        databaseUrl: "postgresql://postgres@localhost:5432/dev",
+        database: settings,
         dailyTokenCap: 200_000,
         llm: null,
       },
@@ -40,9 +53,11 @@ describe("loadConfig", () => {
     expect(result.ok ? "" : result.error).toMatch(/TELEGRAM_BOT_TOKEN[\s\S]*\.env\.example/);
   });
 
-  test("a missing database URL is refused", () => {
+  test("missing database settings are refused, naming each one", () => {
     const result = loadConfig({ TELEGRAM_BOT_TOKEN: "123:fake-token" });
-    expect(result.ok ? "" : result.error).toContain("DATABASE_URL");
+    for (const name of ["POSTGRES_HOST", "POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD"]) {
+      expect(result.ok ? "" : result.error).toContain(name);
+    }
   });
 
   test("a daily token cap is a positive whole number", () => {
@@ -101,5 +116,23 @@ describe("loadConfig: the language model", () => {
   test("a base URL that isn't a URL is refused", () => {
     const result = loadConfig({ ...telegram, LLM_BASE_URL: "localhost", LLM_MODEL: "some-model" });
     expect(result.ok ? "" : result.error).toContain("LLM_BASE_URL");
+  });
+});
+
+describe("loadDatabaseConfig, for programs that only need the database, such as pnpm seed", () => {
+  test("reads the five settings, and nothing else is required", () => {
+    expect(loadDatabaseConfig(database)).toEqual({ ok: true, value: settings });
+  });
+
+  test("an empty port, as `POSTGRES_PORT=` in .env, means 5432", () => {
+    expect(loadDatabaseConfig({ ...database, POSTGRES_PORT: "" })).toMatchObject({
+      ok: true,
+      value: { port: 5432 },
+    });
+  });
+
+  test("a port that isn't a number is refused", () => {
+    const result = loadDatabaseConfig({ ...database, POSTGRES_PORT: "postgres" });
+    expect(result.ok ? "" : result.error).toContain("POSTGRES_PORT");
   });
 });

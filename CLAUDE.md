@@ -40,20 +40,21 @@ Product: [docs/product.md](docs/product.md). Order of work: [docs/roadmap.md](do
 
 Node comes from `.nvmrc` (`nvm use`), and pnpm is pinned in `package.json`.
 
-| Command                                      | Purpose                                                        |
-| -------------------------------------------- | -------------------------------------------------------------- |
-| `pnpm check`                                 | Everything CI runs                                             |
-| `pnpm format` / `format:check`               | Prettier                                                       |
-| `pnpm lint`                                  | ESLint (type-aware)                                            |
-| `pnpm typecheck`                             | TypeScript, all workspaces                                     |
-| `pnpm deps:check` / `deps:graph`             | Package boundaries / Mermaid graph                             |
-| `pnpm test` / `test:watch` / `test:coverage` | Vitest                                                         |
-| `pnpm test:pg`                               | Tests, storage on the local Postgres (as in CI)                |
-| `pnpm secrets:check`                         | secretlint                                                     |
-| `pnpm seed`                                  | Import `seed.json` into the local Postgres                     |
-| `docker compose up -d`                       | Start the local Postgres                                       |
-| `pnpm bot`                                   | Run the Telegram bot (reads `.env`)                            |
-| `pnpm eval [name]`                           | Score the models in `apps/evals/candidates.json` (costs money) |
+| Command                                                                 | Purpose                                                        |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `pnpm check`                                                            | Everything CI runs                                             |
+| `pnpm format` / `format:check`                                          | Prettier                                                       |
+| `pnpm lint`                                                             | ESLint (type-aware)                                            |
+| `pnpm typecheck`                                                        | TypeScript, all workspaces                                     |
+| `pnpm deps:check` / `deps:graph`                                        | Package boundaries / Mermaid graph                             |
+| `pnpm test` / `test:watch` / `test:coverage`                            | Vitest                                                         |
+| `pnpm test:pg`                                                          | Tests, storage on the local Postgres (as in CI)                |
+| `pnpm secrets:check`                                                    | secretlint                                                     |
+| `pnpm seed`                                                             | Import `seed.json` into the local Postgres                     |
+| `docker compose up -d`                                                  | Start the local Postgres                                       |
+| `pnpm bot`                                                              | Run the Telegram bot (reads `.env`)                            |
+| `docker compose --env-file .env.prod -f compose.prod.yml up -d --build` | Bot and Postgres in containers, as in production               |
+| `pnpm eval [name]`                                                      | Score the models in `apps/evals/candidates.json` (costs money) |
 
 ## Conventions
 

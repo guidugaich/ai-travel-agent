@@ -3,6 +3,15 @@ import { migrate } from "./migrate.ts";
 import { pgSql } from "./pg-sql.ts";
 import type { Sql } from "./sql.ts";
 
+/** Where the database is and how to log in, as the pg driver takes them. */
+export interface DatabaseSettings {
+  readonly host: string;
+  readonly port: number;
+  readonly database: string;
+  readonly user: string;
+  readonly password: string;
+}
+
 export interface Database {
   readonly db: Sql;
   /** Closes every connection, so the program can exit. */
@@ -11,9 +20,9 @@ export interface Database {
   readonly migrated: readonly string[];
 }
 
-/** Connects to the Postgres server at `url` and brings its tables up to date. */
-export async function openDatabase(url: string): Promise<Database> {
-  const pool = new Pool({ connectionString: url });
+/** Connects to the Postgres server and brings its tables up to date. */
+export async function openDatabase(settings: DatabaseSettings): Promise<Database> {
+  const pool = new Pool({ ...settings });
   const db = pgSql(pool);
   let migrated: string[];
   try {
@@ -22,7 +31,7 @@ export async function openDatabase(url: string): Promise<Database> {
     await pool.end();
     if (error instanceof Error && "code" in error && error.code === "ECONNREFUSED") {
       throw new Error(
-        `Can't reach the database at ${new URL(url).host}. Start it with: docker compose up -d`,
+        `Can't reach the database at ${settings.host}:${String(settings.port)}. Start it with: docker compose up -d`,
         { cause: error },
       );
     }

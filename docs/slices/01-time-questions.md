@@ -145,7 +145,7 @@ Editing the file and running `pnpm seed` again brings the database back in line 
 
 `seed.json` holds your real Telegram id, so git ignores it. The committed [`seed.example.json`](../../seed.example.json) shows the format, which matches the core's trip types, and a test keeps it valid. Copy it to `seed.json` and edit your copy. The bot uses the real clock, so set the dates in the future before you run `pnpm seed`.
 
-**Opening the database.** Locally, Postgres runs in Docker (`docker compose up -d`, see D14), and `DATABASE_URL` in `.env` points to it. Every program that opens it (`pnpm seed` and the bot) first applies any migrations it hasn't run yet and logs which it applied, or that none were needed; if nothing answers, the error says how to start it. Several programs can be connected at once, psql included. Tests use PGlite in memory, or a real Postgres when `TEST_DATABASE_URL` is set, as in CI. Until 7A, the dev database was PGlite in `.data/pglite/`, with a lock file so only one program opened it.
+**Opening the database.** Locally, Postgres runs in Docker (`docker compose up -d`, see D14), and the `POSTGRES_*` settings in `.env` point to it. Every program that opens it (`pnpm seed` and the bot) first applies any migrations it hasn't run yet and logs which it applied, or that none were needed; if nothing answers, the error says how to start it. Several programs can be connected at once, psql included. Tests use PGlite in memory, or a real Postgres when `TEST_DATABASE_URL` is set, as in CI. Until 7A, the dev database was PGlite in `.data/pglite/`, with a lock file so only one program opened it.
 
 ## Safety and cost
 
@@ -211,7 +211,7 @@ Each step ends with tests passing, and something you can see.
 7. **Deploy:** done when the bot runs while your laptop is off. _Draft of 2026-11-25, for your review._
    - ✅ **7A. Postgres in Docker for local dev (D14).** Done on 2026-11-25: `pnpm test:pg` and CI (the storage tests on a Postgres 18.7 service container) pass, and the bot answered from the Docker database while DBeaver read it.
      - A `docker-compose.yml` with one Postgres 18 service, the version PGlite 0.5.16 runs. It listens on `127.0.0.1:5432` only and keeps its data in a Docker volume. `docker compose up -d` starts it.
-     - `DATABASE_URL` in `.env`, with its name in `.env.example`. `pnpm bot` and `pnpm seed` connect with the `pg` driver and apply migrations on start, as now.
+     - The five standard Postgres settings (`POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`) in `.env`, listed in `.env.example`: Postgres creates its database from them and the bot connects with them, the same in `.env.prod` on the server. `pnpm bot` and `pnpm seed` connect with the `pg` driver and apply migrations on start, as now.
      - The storage code moves from PGlite's API to a small interface of the three calls it uses: `query`, `exec` and `transaction`. One implementation wraps `pg`; the other wraps PGlite, which tests keep using in memory.
      - Deleted: the lock from 5A and its tests, and `.data/pglite/`. Several programs can be connected at once, psql and database GUIs included.
      - Tests for the `pg` side: the storage tests also run against the Docker Postgres when `TEST_DATABASE_URL` is set, and always in CI, which starts a Postgres service for the job. That's where driver differences show up, such as how each returns `bigint` and timestamps.
@@ -247,11 +247,11 @@ Each step ends with tests passing, and something you can see.
 
      The work that comes with your own server (managed hosts do it for you):
 
-     - **Once:** SSH keys only (no passwords, no root login), a normal user with `sudo`, the provider's firewall letting in only SSH, automatic security updates (`unattended-upgrades`), Docker, and the app as a production Compose file. Postgres's port is never published: a published Docker port skips Ubuntu's own firewall.
+     - **Once:** SSH keys only (no passwords, no root login), a normal user with `sudo`, the provider's firewall letting in only SSH, automatic security updates (`unattended-upgrades`), Docker, and the app as a production Compose file. Postgres is published only on the server's loopback address (`127.0.0.1:5433`), reached through an SSH tunnel: a port Docker publishes on all addresses would skip Ubuntu's own firewall.
      - **Backups:** a nightly `pg_dump`, compressed and encrypted (it holds personal data), copied off the server, with old copies deleted on a schedule and one test restore into a scratch database.
      - **Knowing when something's wrong:** Docker log rotation so logs can't fill the disk, and a heartbeat to a free monitoring service, so silence sends you an email.
      - **Ongoing, about 30 minutes a month:** check the backup heartbeat, update Docker, Postgres's minor version and Node, repeat a test restore every few months, and dump and restore for a Postgres major upgrade about once a year.
-     - **Moving to a managed host later** costs an evening: a dump and restore, and a new `DATABASE_URL`.
+     - **Moving to a managed host later** costs an evening: a dump and restore, and new `POSTGRES_*` settings.
 
      Models: `gpt-oss-20b`, the model the evals chose, from a provider that keeps the data in the EU:
 
@@ -267,11 +267,40 @@ Each step ends with tests passing, and something you can see.
 
      Results (2026-11-30, 55 conversations each, Scaleway's own catalogue prices): Mistral Medium 3.5 55/55 (all first try, 0.9 s, €3.31 per 1,000 messages); **DeepSeek V4.1 Flash 55/55** (53 first try, 1.6 s, €2.07); Qwen 3.6 35B 52/55 (€1.48); local `gpt-oss-20b` 50/55 (6.2 s); Gemma 4 26B 46/55 (€0.70); Mistral Small 3.2 36/55 (€0.33). The whole run used about 700,000 tokens (€0.43), inside the free first million. You chose DeepSeek over Mistral Medium: equally accurate and about a third cheaper. Example 7's check on the word "where" is stricter than the spec: Qwen failed it by asking for your city instead.
 
-   - **7C. The daily token cap** and its usage counter, as in "Safety and cost". Built on 2026-11-30, test-first, as drafted; you approved the recommendations.
+   - ✅ **7C. The daily token cap** and its usage counter, as in "Safety and cost". Built on 2026-11-30, test-first, as drafted; you approved the recommendations. Tried in Telegram with `DAILY_TOKEN_CAP=1`: the second message was refused with the reset time.
      - **What counts:** every token of every model call for your message, in and out, as the logs already add them up.
      - **Which day:** the UTC calendar day, so the cap resets at 00:00 UTC. The refusal states that moment in your local time. Your local midnight would read more naturally, but your timezone changes when you travel: a flight east or west could give you a second allowance, or cut one short.
      - **When:** before the model is called. The message that crosses the cap still gets its full answer; the next one is refused, without calling the model. For example: "You've reached today's limit. It resets at 01:00 Lisbon time, in 14 h 48 min." Times are computed by code, as everywhere else. The refusal isn't added to the conversation history, and the log line's outcome is `capped`.
      - **Where it lives:** the agent package, which already counts the tokens. A `UsageStore` port next to the conversation store, a Postgres adapter in the bot, and migration `004-usage.sql`: one row per user and day, deleted with the user. Only today's row is kept, because the logs already hold the token history.
      - **Setting:** `DAILY_TOKEN_CAP`, 200,000 by default. With DeepSeek, that's about 65 messages, or €0.13, per user per day.
      - **Example 12, for the tests:** now `2026-10-13T09:12:00Z`, you shared Lisbon, and you've used 200,000 tokens today. Any message gets "01:00 Lisbon time" and "14 h 48 min", and the model isn't called. With no known location, it says "00:00 UTC".
-   - **7D. Deploy on your server:** a `Dockerfile` for the bot, a production Compose file, the server set up as in 7B, encrypted off-server backups with one test restore, and a short runbook in `docs/` with each procedure. Migrations apply on start, as now.
+   - **7D. Deploy on your server:** a `Dockerfile` for the bot, a production Compose file, the server set up as in 7B, encrypted off-server backups with one test restore, and a short runbook in `docs/` with each procedure. Migrations apply on start, as now. Done when the bot answers while your laptop is off, and a restore has worked once. _Plan drafted on 2026-11-30, for your review._ In order, one task at a time:
+     1. ✅ **In the repo:** a `Dockerfile` for the bot (Node 24, production dependencies only, no build step) and a production Compose file:
+        - Postgres 18.7 with a password, published only on the machine's loopback address (`127.0.0.1:5433`, so it doesn't clash with the dev database's 5432);
+        - the bot;
+        - both restarting by themselves, with log rotation so logs can't fill the disk.
+
+        You try both on your Mac first. Done on 2026-12-02: `Dockerfile`, `.dockerignore` and `compose.prod.yml`; on your Mac the image built, the migrations ran on the containerised Postgres, the seed ran in a one-off container, and the bot answered.
+
+     2. ✅ **A second Telegram bot, for production,** from BotFather. Telegram lets only one program at a time poll a bot, so the server gets its own. Your existing `@guitravelagentbot` stays the dev bot on your Mac (its token in `.env`), and the new one's token goes in `.env.prod`. Both files hold the same variables with different values.
+     3. ✅ **The server:** a Hetzner CX23 (or the Arm-based CAX11) with your SSH key, behind Hetzner's firewall letting in SSH only. Done on 2026-12-02: a CAX11 in Helsinki (the x86 types were sold out), Ubuntu 26.04.1 LTS, Hetzner's daily server backups on; SSH with your key works.
+     4. ✅ **Hardening:** a user with `sudo`, SSH keys only (no password or root login), automatic security updates, and Docker. Done on 2026-12-02:
+        - your own user with `sudo`; Docker runs through `sudo` rather than the `docker` group, which Docker's docs say grants root-level privileges;
+        - SSH keys only and no root login, in `/etc/ssh/sshd_config.d/10-hardening.conf` (for SSH the first value read wins, so it sorts before the provider's `50-…`);
+        - Ubuntu's automatic security updates were already on; a reboot at 04:00 UTC when an update needs one, in `/etc/apt/apt.conf.d/52auto-reboot`;
+        - Docker 29.10.1 and Compose v5.8.1 from Docker's apt repository. `unattended-upgrades` covers Ubuntu's own packages only, so Docker is updated by hand with `apt upgrade`.
+     5. **Deploy:**
+        - the repo cloned over HTTPS: it's public, so the server needs no key (a read-only deploy key if it ever goes private);
+        - `.env.prod`, readable only by you, with its own Scaleway key for an "IAM application" (Scaleway's advice for production) and no one-month expiry;
+        - `docker compose up -d --build`;
+        - the seed import run inside the container.
+
+        Updating later is `git pull` and the same command. Building on the server is the simplest way; building in CI and pulling from an image registry can come later.
+
+     6. **Backups:**
+        - **The tool:** `restic`, a standard backup tool that encrypts, sends copies to a Hetzner Storage Box over SSH, and deletes old ones (7 daily, 4 weekly).
+        - **Every night:** a cron job pipes `pg_dump` into restic, then pings a free monitoring service such as healthchecks.io, which emails you when the pings stop.
+        - **The proof:** one test restore into a scratch database.
+     7. **The runbook,** `docs/runbook.md`: each procedure written down as you do it (deploy, update, restore, rotate a secret).
+
+     The database is never on the network: the bot reaches it inside Docker's own network, you reach it through an SSH tunnel (for DBeaver or psql), and only the connections to Telegram and Scaleway leave the server, both over HTTPS.

@@ -24,10 +24,10 @@ async function main(): Promise<number> {
     console.error(config.error);
     return 1;
   }
-  const { token, allowedTelegramIds, databaseUrl, dailyTokenCap, llm } = config.value;
+  const { token, allowedTelegramIds, database, dailyTokenCap, llm } = config.value;
   const model = llm === null ? "the stand-in model" : `${llm.model} at ${llm.baseUrl}`;
 
-  const { db, close, migrated } = await openDatabase(databaseUrl);
+  const { db, close, migrated } = await openDatabase(database);
   log({ event: "migrations", applied: migrated });
   const bot = createBot(token, {
     clock: systemClock,

@@ -112,6 +112,8 @@ That loop is all an "agent" is. It runs inside our process each time a new messa
 
 **Service container.** A Docker container that CI starts next to a job, such as a Postgres for the tests to use, and throws away when the job ends. CI's version of `docker compose up`.
 
+**Hardening.** Closing a new server's easy ways in before it holds anything valuable: a firewall that lets in SSH only, SSH keys instead of passwords, no root login, automatic security updates. How this project's server was set up, step by step: [server-setup.md](server-setup.md).
+
 **Lockfile / frozen lockfile.** `pnpm-lock.yaml` records the exact version of every dependency. `pnpm install --frozen-lockfile` fails if it's out of date, so CI installs exactly what was tested locally.
 
 **Install scripts (supply chain).** npm packages can run code when they're installed, which is a common route for attacks. pnpm blocks this by default, and we keep it that way (`allowBuilds` in `pnpm-workspace.yaml`).

@@ -1,0 +1,9 @@
+# Never in the image: secrets, personal data, and what the image installs itself.
+.env
+.env.*
+seed.json
+**/node_modules
+.git
+.claude
+coverage
+apps/evals/results
